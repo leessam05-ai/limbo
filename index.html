@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎱 마블 룰렛</title>
+  <style>
+    /* ─── 기본 초기화 ──────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 16px;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* ─── 레이아웃 ──────────────────────────── */
+    .app {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .game-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ─── 타이틀 ────────────────────────────── */
+    .title {
+      font-size: 26px;
+      font-weight: 900;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 50%, #fda085 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 3px;
+      text-shadow: none;
+    }
+
+    /* ─── 캔버스 ────────────────────────────── */
+    canvas {
+      border-radius: 14px;
+      border: 2px solid #30363d;
+      display: block;
+      background: #0d1117;
+      box-shadow: 0 0 30px rgba(88, 166, 255, 0.06);
+    }
+
+    /* ─── 컨트롤 패널 ──────────────────────── */
+    .controls {
+      width: 600px;
+      margin-top: 10px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .controls textarea {
+      flex: 1;
+      height: 56px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      color: #c9d1d9;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      resize: none;
+      line-height: 1.5;
+      transition: border-color 0.2s;
+    }
+    .controls textarea:focus {
+      outline: none;
+      border-color: #58a6ff;
+    }
+    .controls textarea::placeholder { color: #484f58; }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 90px;
+    }
+
+    .btn {
+      padding: 0 14px;
+      height: 30px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-start {
+      background: linear-gradient(135deg, #238636, #2ea043);
+      color: #fff;
+      flex: 1;
+    }
+    .btn-start:hover { filter: brightness(1.15); }
+    .btn-start:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+
+    .btn-shuffle {
+      background: linear-gradient(135deg, #1f6feb, #388bfd);
+      color: #fff;
+    }
+    .btn-shuffle:hover { filter: brightness(1.15); }
+
+    .btn-reset {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+    }
+    .btn-reset:hover { background: #30363d; }
+
+    /* ─── 사운드 토글 ──────────────────────── */
+    .btn-sound {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .btn-sound:hover { background: #30363d; }
+    .btn-sound.muted { opacity: 0.45; }
+
+    /* ─── 맵 선택 ──────────────────────────── */
+    .map-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .map-row label {
+      font-size: 12px;
+      color: #8b949e;
+      white-space: nowrap;
+    }
+    .map-row select {
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #c9d1d9;
+      padding: 3px 6px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .map-row select:focus { outline: none; border-color: #58a6ff; }
+
+    /* ─── 결과 패널 ────────────────────────── */
+    .results-panel {
+      width: 200px;
+      min-height: 300px;
+      max-height: 780px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .results-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      text-align: center;
+      color: #f0883e;
+      letter-spacing: 1px;
+    }
+
+    .results-list {
+      flex: 1;
+    }
+
+    .result-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      margin-bottom: 3px;
+      animation: resultSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      background: rgba(48, 54, 61, 0.45);
+      font-size: 13px;
+    }
+
+    .result-item.winner {
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 165, 0, 0.1));
+      border: 1px solid rgba(255, 215, 0, 0.3);
+      animation: resultSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                 winnerGlow 1.8s ease-in-out 0.4s infinite;
+    }
+
+    @keyframes winnerGlow {
+      0%, 100% { box-shadow: 0 0 4px rgba(255, 215, 0, 0.25); }
+      50%      { box-shadow: 0 0 14px rgba(255, 215, 0, 0.6); }
+    }
+
+    .result-rank {
+      font-weight: 800;
+      font-size: 13px;
+      color: #8b949e;
+      min-width: 28px;
+      text-align: right;
+    }
+    .result-item.winner .result-rank { color: #ffd700; }
+
+    .result-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 4px currentColor;
+    }
+
+    .result-name {
+      color: #c9d1d9;
+      font-weight: 600;
+    }
+
+    .progress-text {
+      text-align: center;
+      font-size: 12px;
+      color: #8b949e;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #21262d;
+    }
+
+    /* ─── 결과 액션 버튼 ───────────────────── */
+    .results-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .result-action-btn {
+      flex: 1;
+      padding: 6px 4px;
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #c9d1d9;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .result-action-btn:hover:not(:disabled) { background: #30363d; border-color: #58a6ff; }
+    .result-action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .result-action-btn.copied { background: #238636; color: #fff; border-color: #2ea043; }
+
+    @keyframes resultSlideIn {
+      from { opacity: 0; transform: translateX(16px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ─── 스크롤바 ──────────────────────────── */
+    .results-panel::-webkit-scrollbar { width: 5px; }
+    .results-panel::-webkit-scrollbar-track { background: transparent; }
+    .results-panel::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+
+    /* ─── 완료 오버레이 ────────────────────── */
+    .complete-banner {
+      display: none;
+      position: absolute;
+      left: 0; right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      text-align: center;
+      padding: 14px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      animation: bannerPop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .complete-banner.show { display: block; }
+    .complete-banner span {
+      font-size: 28px;
+      font-weight: 900;
+      color: #ffd700;
+      text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+    }
+
+    @keyframes bannerPop {
+      from { opacity: 0; transform: translateY(-50%) scale(0.8); }
+      to   { opacity: 1; transform: translateY(-50%) scale(1); }
+    }
+
+    .game-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ── 게임 영역 ── -->
+  <div class="game-column">
+    <h1 class="title">🎱 마블 룰렛</h1>
+    <div class="game-wrapper">
+      <canvas id="canvas" width="600" height="700"></canvas>
+      <div class="complete-banner" id="completeBanner"><span>🎉 완료!</span></div>
+    </div>
+    <div class="controls">
+      <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+        <div class="map-row">
+          <label>🗺️ 맵</label>
+          <select id="mapSelect">
+            <option value="default">기본 (갈턴보드)</option>
+            <option value="zigzag">지그재그</option>
+            <option value="diamond">다이아몬드</option>
+          </select>
+          <button class="btn-sound" id="btnSound" title="소리 켜기/끄기">🔊</button>
+        </div>
+        <textarea id="nameInput" placeholder="이름을 입력하세요 (쉼표 또는 줄바꿈)&#10;예: 수박*2, 키위*3, 귤"></textarea>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-start" id="btnStart">▶ 시작</button>
+        <button class="btn btn-shuffle" id="btnShuffle">🔀 섞기</button>
+        <button class="btn btn-reset" id="btnReset">↺ 리셋</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 결과 패널 ── -->
+  <div class="results-panel">
+    <div class="results-title">🏆 당첨 순서</div>
+    <div class="results-list" id="resultsList"></div>
+    <div class="progress-text" id="progressText"></div>
+    <div class="results-actions">
+      <button class="result-action-btn" id="btnCopy" disabled>📋 복사</button>
+      <button class="result-action-btn" id="btnSave" disabled>💾 저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   마블 룰렛 — 자체 물리 엔진, 단일 HTML 파일
+   ================================================================ */
+
+// ─── 설정 ───────────────────────────────────────────────────────
+const CFG = {
+  W: 600,            // 캔버스 너비
+  H: 700,            // 캔버스 높이
+  GRAVITY: 0.28,     // 중력 가속도
+  BOUNCE: 0.50,      // 반발 계수
+  FRICTION: 0.9975,  // 속도 감쇠
+  MARBLE_R: 13,      // 구슬 반지름
+  PEG_R: 5,          // 페그 반지름
+  SUBSTEPS: 8,       // 프레임 당 물리 서브스텝
+  MAX_VEL: 18,       // 최대 속도 제한
+  MAX_MARBLES: 36,   // 최대 구슬 수
+};
+
+// ─── 색상 팔레트 ────────────────────────────────────────────────
+const PALETTE = [
+  '#FF6B6B','#4ECDC4','#45B7D1','#96CEB4','#FFEAA7','#DDA0DD',
+  '#F7DC6F','#BB8FCE','#85C1E9','#F0B27A','#82E0AA','#F1948A',
+  '#AED6F1','#D7BDE2','#A3E4D7','#FAD7A0','#A9CCE3','#73C6B6',
+  '#F5B7B1','#D5F5E3','#FADBD8','#E8DAEF','#D4EFDF','#FCF3CF',
+];
+
+// ─── 사운드 (Web Audio, 외부 파일 없음) ─────────────────────────
+const SOUND = {
+  ctx: null,
+  muted: false,
+  lastTick: 0,
+  ensure() {
+    if (!this.ctx) {
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { this.ctx = null; }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  },
+  tone(freq, dur, type = 'sine', vol = 0.15) {
+    if (this.muted) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur);
+  },
+  tick() {   // 페그 충돌음 (과도한 소리 방지 위해 스로틀)
+    const now = performance.now();
+    if (now - this.lastTick < 45) return;
+    this.lastTick = now;
+    this.tone(720 + Math.random() * 480, 0.05, 'triangle', 0.05);
+  },
+  finish() { this.tone(880, 0.12, 'sine', 0.18); this.tone(1320, 0.12, 'sine', 0.09); },
+  fanfare() {
+    [523, 659, 784, 1047].forEach((f, i) =>
+      setTimeout(() => this.tone(f, 0.3, 'triangle', 0.2), i * 120));
+  },
+};
+
+// ─── 상태 ───────────────────────────────────────────────────────
+let marbles  = [];
+let pegs     = [];
+let walls    = [];
+let particles = [];
+let finished = [];
+let running  = false;
+let complete = false;
+let frame    = 0;
+let finishY  = 660;
+let channelL = 260;
+let channelR = 340;
+
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+
+// ─── 맵 정의 ────────────────────────────────────────────────────
+const MAPS = {
+
+  /* ── 기본: 갈턴보드 ── */
+  default: function() {
+    const p = [], w = [];
+    const rows = 10, spX = 48, spY = 40, startY = 100;
+    for (let r = 0; r < rows; r++) {
+      const odd   = r % 2 === 1;
+      const count = odd ? 11 : 10;
+      const totalW = (count - 1) * spX;
+      const sx = (CFG.W - totalW) / 2;
+      for (let c = 0; c < count; c++) {
+        p.push({ x: sx + c * spX, y: startY + r * spY, r: CFG.PEG_R });
+      }
+    }
+    // 깔때기 영역 페그
+    [[200,510],[400,510],[300,530],[250,560],[350,560],[300,600],[300,640]].forEach(
+      ([x,y]) => p.push({ x, y, r: CFG.PEG_R })
+    );
+    // 벽
+    w.push(
+      { x1:20, y1:0,   x2:20,  y2:490 },   // 좌측 벽
+      { x1:580,y1:0,   x2:580, y2:490 },   // 우측 벽
+      { x1:20, y1:490, x2:260, y2:585 },   // 좌측 깔때기
+      { x1:580,y1:490, x2:340, y2:585 },   // 우측 깔때기
+      { x1:260,y1:585, x2:260, y2:670 },   // 좌측 통로
+      { x1:340,y1:585, x2:340, y2:670 },   // 우측 통로
+    );
+    channelL = 260; channelR = 340; finishY = 665;
+    return { pegs: p, walls: w };
+  },
+
+  /* ── 지그재그 ── */
+  zigzag: function() {
+    const p = [], w = [];
+    const rows = 12, spY = 34, startY = 90;
+    for (let r = 0; r < rows; r++) {
+      const odd   = r % 2 === 1;
+      const count = odd ? 10 : 9;
+      const totalW = (count - 1) * 52;
+      const sx = (CFG.W - totalW) / 2;
+      for (let c = 0; c < count; c++) {
+        p.push({ x: sx + c * 52, y: startY + r * spY, r: CFG.PEG_R });
+      }
+      // 지그재그 벽 추가 (매 3행마다)
+      if (r % 3 === 1 && r < rows - 1) {
+        const wallX = odd ? 150 : 450;
+        const wallLen = 120;
+        w.push({ x1: wallX, y1: startY + r * spY + 10, x2: wallX, y2: startY + r * spY + 10 + wallLen * 0.6 });
+      }
+    }
+    // 깔때기
+    [[250,540],[350,540],[300,570],[280,605],[320,605],[300,640]].forEach(
+      ([x,y]) => p.push({ x, y, r: CFG.PEG_R })
+    );
+    w.push(
+      { x1:20, y1:0,   x2:20,  y2:500 },
+      { x1:580,y1:0,   x2:580, y2:500 },
+      { x1:20, y1:500, x2:255, y2:590 },
+      { x1:580,y1:500, x2:345, y2:590 },
+      { x1:255,y1:590, x2:255, y2:670 },
+      { x1:345,y1:590, x2:345, y2:670 },
+    );
+    channelL = 255; channelR = 345; finishY = 665;
+    return { pegs: p, walls: w };
+  },
+
+  /* ── 다이아몬드 ── */
+  diamond: function() {
+    const p = [], w = [];
+    // 다이아몬드 패턴 페그
+    const cx = CFG.W / 2, cy = 280;
+    for (let ring = 0; ring < 6; ring++) {
+      const count = 6 + ring * 2;
+      const radius = 40 + ring * 42;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (ring % 2 ? Math.PI / count : 0);
+        const px = cx + Math.cos(angle) * radius;
+        const py = cy + Math.sin(angle) * radius * 0.7;
+        if (py > 60 && py < 500 && px > 30 && px < 570) {
+          p.push({ x: px, y: py, r: CFG.PEG_R });
+        }
+      }
+    }
+    // 상단 추가 페그
+    for (let i = 0; i < 8; i++) {
+      p.push({ x: 80 + i * 65, y: 75, r: CFG.PEG_R });
+    }
+    // 깔때기 페그
+    [[200,520],[400,520],[300,540],[260,570],[340,570],[300,610],[300,645]].forEach(
+      ([x,y]) => p.push({ x, y, r: CFG.PEG_R })
+    );
+    w.push(
+      { x1:25, y1:0,   x2:25,  y2:500 },
+      { x1:575,y1:0,   x2:575, y2:500 },
+      { x1:25, y1:500, x2:258, y2:588 },
+      { x1:575,y1:500, x2:342, y2:588 },
+      { x1:258,y1:588, x2:258, y2:670 },
+      { x1:342,y1:588, x2:342, y2:670 },
+    );
+    channelL = 258; channelR = 342; finishY = 665;
+    return { pegs: p, walls: w };
+  },
+};
+
+// ─── 보드 초기화 ────────────────────────────────────────────────
+function initBoard() {
+  const mapKey = document.getElementById('mapSelect').value;
+  const map = (MAPS[mapKey] || MAPS.default)();
+  pegs  = map.pegs;
+  walls = map.walls;
+}
+
+// ─── 이름 파싱 ──────────────────────────────────────────────────
+function parseNames(text) {
+  const entries = text.split(/[,\n]/).map(s => s.trim()).filter(s => s.length > 0);
+  const names = [];
+  for (const entry of entries) {
+    const m = entry.match(/^(.+?)\*(\d+)$/);
+    if (m) {
+      const name = m[1].trim();
+      const count = Math.min(parseInt(m[2]), 10);
+      for (let i = 0; i < count; i++) names.push(name);
+    } else {
+      names.push(entry);
+    }
+  }
+  return names.slice(0, CFG.MAX_MARBLES);
+}
+
+// ─── 구슬 생성 ──────────────────────────────────────────────────
+function createMarbles(names) {
+  marbles = [];
+  const margin = 55;
+  const availW = CFG.W - margin * 2;
+  for (let i = 0; i < names.length; i++) {
+    const t = names.length > 1 ? i / (names.length - 1) : 0.5;
+    marbles.push({
+      x:  margin + t * availW + (Math.random() - 0.5) * 24,
+      y:  15 + Math.random() * 28,
+      vx: (Math.random() - 0.5) * 3,
+      vy: Math.random() * 1.5,
+      r:  CFG.MARBLE_R,
+      name: names[i],
+      color: PALETTE[i % PALETTE.length],
+      finished: false,
+      rank: 0,
+      spawnDelay: i * 5,
+      spawned: false,
+    });
+  }
+}
+
+// ─── 물리 업데이트 ──────────────────────────────────────────────
+function updatePhysics() {
+  const dt = 1.0 / CFG.SUBSTEPS;
+
+  for (let step = 0; step < CFG.SUBSTEPS; step++) {
+    // 1) 중력 & 위치 업데이트
+    for (const m of marbles) {
+      if (m.finished) continue;
+      if (!m.spawned) { m.spawnDelay--; if (m.spawnDelay <= 0) m.spawned = true; continue; }
+      m.vy += CFG.GRAVITY * dt;
+      m.x  += m.vx * dt;
+      m.y  += m.vy * dt;
+      m.vx *= CFG.FRICTION;
+      m.vy *= CFG.FRICTION;
+      // 최대 속도 제한
+      const spd = Math.sqrt(m.vx * m.vx + m.vy * m.vy);
+      if (spd > CFG.MAX_VEL) { m.vx = m.vx / spd * CFG.MAX_VEL; m.vy = m.vy / spd * CFG.MAX_VEL; }
+    }
+
+    const active = marbles.filter(m => !m.finished && m.spawned);
+
+    // 2) 구슬-페그 충돌
+    for (const m of active) {
+      for (const p of pegs) {
+        collideCircles(m, p, true);
+      }
+    }
+
+    // 3) 구슬-벽 충돌
+    for (const m of active) {
+      for (const w of walls) {
+        collideLine(m, w);
+      }
+    }
+
+    // 4) 구슬-구슬 충돌
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        collideCircles(active[i], active[j], false);
+      }
+    }
+
+    // 5) 경계 처리
+    for (const m of active) {
+      if (m.x - m.r < 0)     { m.x = m.r;           m.vx =  Math.abs(m.vx) * CFG.BOUNCE; }
+      if (m.x + m.r > CFG.W) { m.x = CFG.W - m.r;   m.vx = -Math.abs(m.vx) * CFG.BOUNCE; }
+      if (m.y - m.r < 0)     { m.y = m.r;            m.vy =  Math.abs(m.vy) * CFG.BOUNCE; }
+    }
+
+    // 6) 피니시 체크
+    for (const m of active) {
+      if (m.y > finishY && m.x > channelL && m.x < channelR) {
+        m.finished = true;
+        m.rank = finished.length + 1;
+        finished.push(m);
+        spawnBurst(m.x, finishY, m.color, 18);
+        SOUND.finish();
+        addResultDOM(m);
+        updateProgressDOM();
+      }
+    }
+  }
+
+  // 완료 체크
+  if (!complete && finished.length === marbles.length && marbles.length > 0) {
+    complete = true;
+    running  = false;
+    spawnBurst(CFG.W / 2, CFG.H / 2 - 40, '#ffd700', 50);
+    SOUND.fanfare();
+    const winner = finished[0];
+    const banner = document.getElementById('completeBanner');
+    banner.querySelector('span').textContent = winner ? `🎉 1등 ${winner.name}!` : '🎉 완료!';
+    banner.classList.add('show');
+    document.getElementById('btnStart').disabled = false;
+  }
+}
+
+// ─── 충돌: 원-원 ────────────────────────────────────────────────
+function collideCircles(a, b, bStatic) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const minD = a.r + b.r;
+  if (dist >= minD || dist < 0.001) return;
+
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const overlap = minD - dist;
+
+  if (bStatic) {
+    a.x += nx * overlap;
+    a.y += ny * overlap;
+    const vn = a.vx * nx + a.vy * ny;
+    if (vn < 0) {
+      a.vx -= (1 + CFG.BOUNCE) * vn * nx;
+      a.vy -= (1 + CFG.BOUNCE) * vn * ny;
+      if (vn < -1.5) SOUND.tick();   // 세게 부딪힐 때만 소리
+    }
+  } else {
+    const half = overlap * 0.5;
+    a.x += nx * half;
+    a.y += ny * half;
+    b.x -= nx * half;
+    b.y -= ny * half;
+    const dvn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+    if (dvn > 0) {
+      const imp = dvn * (1 + CFG.BOUNCE) * 0.5;
+      a.vx -= imp * nx;
+      a.vy -= imp * ny;
+      b.vx += imp * nx;
+      b.vy += imp * ny;
+    }
+  }
+}
+
+// ─── 충돌: 원-선분 ──────────────────────────────────────────────
+function collideLine(marble, wall) {
+  const dx = wall.x2 - wall.x1;
+  const dy = wall.y2 - wall.y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return;
+  let t = ((marble.x - wall.x1) * dx + (marble.y - wall.y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const cx = wall.x1 + t * dx;
+  const cy = wall.y1 + t * dy;
+  const mx = marble.x - cx;
+  const my = marble.y - cy;
+  const dist = Math.sqrt(mx * mx + my * my);
+  if (dist >= marble.r || dist < 0.001) return;
+  const nx = mx / dist;
+  const ny = my / dist;
+  marble.x += nx * (marble.r - dist);
+  marble.y += ny * (marble.r - dist);
+  const vn = marble.vx * nx + marble.vy * ny;
+  if (vn < 0) {
+    marble.vx -= (1 + CFG.BOUNCE) * vn * nx;
+    marble.vy -= (1 + CFG.BOUNCE) * vn * ny;
+  }
+}
+
+// ─── 파티클 ─────────────────────────────────────────────────────
+function spawnBurst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 1.5 + Math.random() * 4;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s - 2.5,
+      life: 1,
+      decay: 0.015 + Math.random() * 0.025,
+      color,
+      r: 1.5 + Math.random() * 3,
+    });
+  }
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.1;
+    p.life -= p.decay;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// ─── 렌더링 ─────────────────────────────────────────────────────
+function render() {
+  // 배경
+  const bg = ctx.createLinearGradient(0, 0, 0, CFG.H);
+  bg.addColorStop(0, '#0d1117');
+  bg.addColorStop(1, '#161b22');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, CFG.W, CFG.H);
+
+  // 미세 격자
+  ctx.strokeStyle = 'rgba(48, 54, 61, 0.25)';
+  ctx.lineWidth = 0.5;
+  for (let gx = 0; gx < CFG.W; gx += 50) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, CFG.H); ctx.stroke();
+  }
+  for (let gy = 0; gy < CFG.H; gy += 50) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(CFG.W, gy); ctx.stroke();
+  }
+
+  // 벽
+  ctx.lineCap = 'round';
+  // 벽 글로우
+  ctx.save();
+  ctx.strokeStyle = 'rgba(88,166,255,0.12)';
+  ctx.lineWidth = 7;
+  for (const w of walls) { ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke(); }
+  ctx.restore();
+  // 벽 본체
+  ctx.strokeStyle = '#30363d';
+  ctx.lineWidth = 3;
+  for (const w of walls) { ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke(); }
+
+  // 페그
+  for (const p of pegs) {
+    const gr = ctx.createRadialGradient(p.x - 1, p.y - 1, 0, p.x, p.y, p.r);
+    gr.addColorStop(0, '#9ca3af');
+    gr.addColorStop(1, '#4b5563');
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = gr;
+    ctx.fill();
+  }
+
+  // 피니시 라인
+  const glow = 0.45 + 0.35 * Math.sin(frame * 0.06);
+  ctx.save();
+  ctx.strokeStyle = `rgba(240,136,62,${glow})`;
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#f0883e';
+  ctx.shadowBlur = 14;
+  ctx.setLineDash([7, 4]);
+  ctx.beginPath();
+  ctx.moveTo(channelL, finishY);
+  ctx.lineTo(channelR, finishY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+  ctx.fillStyle = `rgba(240,136,62,${glow * 0.9})`;
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('FINISH', (channelL + channelR) / 2, finishY + 14);
+
+  // 파티클
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 구슬
+  for (const m of marbles) {
+    if (m.finished || !m.spawned) continue;
+    drawMarble(m);
+  }
+
+  // 진행 카운터
+  if (marbles.length > 0) {
+    ctx.fillStyle = 'rgba(139,148,158,0.7)';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${finished.length} / ${marbles.length}`, CFG.W - 12, 8);
+  }
+}
+
+function drawMarble(m) {
+  // 그림자
+  ctx.save();
+  ctx.shadowColor = m.color;
+  ctx.shadowBlur = 12;
+
+  // 본체 그래디언트
+  const gr = ctx.createRadialGradient(
+    m.x - m.r * 0.3, m.y - m.r * 0.3, 1,
+    m.x, m.y, m.r
+  );
+  gr.addColorStop(0, lighten(m.color, 60));
+  gr.addColorStop(0.65, m.color);
+  gr.addColorStop(1, darken(m.color, 40));
+
+  ctx.beginPath();
+  ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+  ctx.fillStyle = gr;
+  ctx.fill();
+  ctx.restore();
+
+  // 하이라이트
+  ctx.beginPath();
+  ctx.arc(m.x - m.r * 0.28, m.y - m.r * 0.28, m.r * 0.32, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fill();
+
+  // 이름 라벨
+  ctx.font = 'bold 9px "맑은 고딕", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  const labelY = m.y - m.r - 3;
+  const tw = ctx.measureText(m.name).width;
+  const pad = 3;
+  rRect(ctx, m.x - tw / 2 - pad, labelY - 11, tw + pad * 2, 13, 3);
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  ctx.fill();
+  ctx.fillStyle = m.color;
+  ctx.fillText(m.name, m.x, labelY);
+}
+
+// ─── 유틸리티 ───────────────────────────────────────────────────
+function lighten(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${Math.min(255,(n>>16)+amt)},${Math.min(255,((n>>8)&0xFF)+amt)},${Math.min(255,(n&0xFF)+amt)})`;
+}
+function darken(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${Math.max(0,(n>>16)-amt)},${Math.max(0,((n>>8)&0xFF)-amt)},${Math.max(0,(n&0xFF)-amt)})`;
+}
+function rRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ─── DOM 업데이트 ───────────────────────────────────────────────
+function addResultDOM(m) {
+  const list = document.getElementById('resultsList');
+  const el = document.createElement('div');
+  el.className = 'result-item' + (m.rank === 1 ? ' winner' : '');
+  el.innerHTML =
+    `<span class="result-rank">#${m.rank}</span>` +
+    `<span class="result-dot" style="background:${m.color};color:${m.color}"></span>` +
+    `<span class="result-name">${m.name}</span>`;
+  list.appendChild(el);
+  list.scrollTop = list.scrollHeight;
+  document.getElementById('btnCopy').disabled = false;
+  document.getElementById('btnSave').disabled = false;
+}
+
+// ─── 결과 복사 / 저장 ───────────────────────────────────────────
+function buildResultText() {
+  return finished.map(m => `${m.rank}위: ${m.name}`).join('\n');
+}
+
+function copyResults() {
+  if (!finished.length) return;
+  const text = buildResultText();
+  const done = () => {
+    const b = document.getElementById('btnCopy');
+    b.classList.add('copied'); b.textContent = '✓ 복사됨';
+    setTimeout(() => { b.classList.remove('copied'); b.textContent = '📋 복사'; }, 1500);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+function saveResults() {
+  if (!finished.length) return;
+  const text = '🏆 마블 룰렛 결과\n' + '='.repeat(18) + '\n' + buildResultText();
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  a.href = url;
+  a.download = `룰렛결과_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function setResultButtonsDisabled(disabled) {
+  document.getElementById('btnCopy').disabled = disabled;
+  document.getElementById('btnSave').disabled = disabled;
+}
+
+function toggleSound() {
+  SOUND.muted = !SOUND.muted;
+  const b = document.getElementById('btnSound');
+  b.textContent = SOUND.muted ? '🔇' : '🔊';
+  b.classList.toggle('muted', SOUND.muted);
+  if (!SOUND.muted) SOUND.ensure();
+  try { localStorage.setItem('mbr_muted', SOUND.muted ? '1' : '0'); } catch (e) {}
+}
+
+function updateProgressDOM() {
+  document.getElementById('progressText').textContent =
+    `${finished.length} / ${marbles.length} 완료`;
+}
+
+// ─── 게임 컨트롤 ────────────────────────────────────────────────
+function startGame() {
+  const input = document.getElementById('nameInput').value;
+  const names = parseNames(input);
+  if (names.length < 2) { alert('2개 이상의 이름을 입력해주세요!'); return; }
+
+  SOUND.ensure();   // 사용자 클릭 시점에 오디오 활성화
+
+  // 저장
+  try { localStorage.setItem('mbr_names', input); } catch(e) {}
+
+  // 초기화
+  finished  = [];
+  particles = [];
+  complete  = false;
+  frame     = 0;
+  document.getElementById('resultsList').innerHTML = '';
+  document.getElementById('progressText').textContent = '';
+  document.getElementById('completeBanner').classList.remove('show');
+  setResultButtonsDisabled(true);
+
+  initBoard();
+  createMarbles(names);
+  running = true;
+  document.getElementById('btnStart').disabled = true;
+}
+
+function shuffleNames() {
+  const input = document.getElementById('nameInput');
+  const names = parseNames(input.value);
+  for (let i = names.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [names[i], names[j]] = [names[j], names[i]];
+  }
+  input.value = names.join(', ');
+}
+
+function resetGame() {
+  running  = false;
+  complete = false;
+  marbles  = [];
+  finished = [];
+  particles = [];
+  frame    = 0;
+  document.getElementById('resultsList').innerHTML = '';
+  document.getElementById('progressText').textContent = '';
+  document.getElementById('completeBanner').classList.remove('show');
+  document.getElementById('btnStart').disabled = false;
+  setResultButtonsDisabled(true);
+  initBoard();
+}
+
+// ─── 이벤트 리스너 ──────────────────────────────────────────────
+document.getElementById('btnStart').addEventListener('click', startGame);
+document.getElementById('btnShuffle').addEventListener('click', shuffleNames);
+document.getElementById('btnReset').addEventListener('click', resetGame);
+document.getElementById('btnCopy').addEventListener('click', copyResults);
+document.getElementById('btnSave').addEventListener('click', saveResults);
+document.getElementById('btnSound').addEventListener('click', toggleSound);
+document.getElementById('mapSelect').addEventListener('change', () => {
+  if (!running) { resetGame(); }
+});
+
+// ─── 게임 루프 ──────────────────────────────────────────────────
+function gameLoop() {
+  frame++;
+  if (running) updatePhysics();
+  updateParticles();
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+// ─── 초기화 ─────────────────────────────────────────────────────
+(function init() {
+  try {
+    const saved = localStorage.getItem('mbr_names');
+    if (saved) document.getElementById('nameInput').value = saved;
+    if (localStorage.getItem('mbr_muted') === '1') {
+      SOUND.muted = true;
+      const b = document.getElementById('btnSound');
+      b.textContent = '🔇';
+      b.classList.add('muted');
+    }
+  } catch(e) {}
+  initBoard();
+  gameLoop();
+})();
+</script>
+</body>
+</html>
